@@ -1,4 +1,7 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <UserSecretsId>60c46901-bf3d-449a-96b2-df2c1b1d7fe3</UserSecretsId>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../GestorVentas.Api/GestorVentas.Api.csproj" />
     <PackageReference Include="QuestPDF" Version="2022.12.2" />

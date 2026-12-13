@@ -1,0 +1,86 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "API POS",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "Compilar AdminGestor (Debug)",
+      "program": "${workspaceFolder}/Api_GestorGestor/AdminGestor.Api/bin/vscode/AdminGestor.Api.dll",
+      "cwd": "${workspaceFolder}/Api_GestorGestor/AdminGestor.Api",
+      "launchSettingsProfile": "AdminGestor.Api",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://127.0.0.1:5183",
+        "Database__Host": "127.0.0.1",
+        "Database__Name": "gestorventas",
+        "Database__User": "${input:mysqlUser}",
+        "Database__Password": "${input:mysqlPassword}"
+      }
+    },
+    {
+      "name": "Vite POS",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/Frontend",
+      "program": "${workspaceFolder}/Frontend/node_modules/vite/bin/vite.js",
+      "args": [
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "5174",
+        "--strictPort",
+        "--bypass-lock"
+      ],
+      "env": {
+        "ADMIN_API_URL": "http://127.0.0.1:5183",
+        "GESTOR_DEMO": "0",
+        "NO_COLOR": "1",
+        "GESTOR_DEBUG": "1"
+      },
+      "console": "internalConsole",
+      "outputCapture": "std",
+      "serverReadyAction": {
+        "pattern": "Local:.*(http://127\\.0\\.0\\.1:5174/)",
+        "action": "startDebugging",
+        "name": "Navegador POS",
+        "killOnServerStop": true
+      }
+    },
+    {
+      "name": "Navegador POS",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://127.0.0.1:5174/",
+      "webRoot": "${workspaceFolder}/Frontend",
+      "sourceMaps": true
+    }
+  ],
+  "compounds": [
+    {
+      "name": "POS completo",
+      "configurations": [
+        "API POS",
+        "Vite POS"
+      ],
+      "stopAll": true,
+      "presentation": {
+        "order": 1
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "mysqlUser",
+      "type": "promptString",
+      "description": "Usuario de MySQL local",
+      "default": "root"
+    },
+    {
+      "id": "mysqlPassword",
+      "type": "promptString",
+      "description": "Contraseña de MySQL local",
+      "password": true
+    }
+  ]
+}

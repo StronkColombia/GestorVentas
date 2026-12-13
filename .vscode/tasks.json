@@ -1,0 +1,22 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Compilar AdminGestor (Debug)",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "AdminGestor.Api.csproj",
+        "-c",
+        "Debug",
+        "--output",
+        "bin/vscode"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/Api_GestorGestor/AdminGestor.Api"
+      },
+      "problemMatcher": "$msCompile"
+    }
+  ]
+}
