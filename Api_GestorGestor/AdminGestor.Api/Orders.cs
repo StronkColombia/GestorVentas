@@ -116,9 +116,12 @@ public static class Orders
         var ids = input.Items.Select(i => i.ProductId).Distinct().ToArray();
         var products = await db.Set<Product>().Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
         var variants = (await db.Set<ProductVariant>().Where(v => ids.Contains(v.ProductId)).ToListAsync()).ToLookup(v => v.ProductId);
+        var recipes = products.ToDictionary(x => x.Key, x => Pricing.Read(x.Value.PricingJson));
+        var sources = await Pricing.Sources(db, recipes.Values);
         foreach (var item in input.Items)
         {
             if (!products.TryGetValue(item.ProductId, out var product)) throw new RequestError(404, "Producto inexistente.");
+            if (recipes[product.Id]?.Sellable == false) throw new RequestError(400, "Este insumo no se vende.");
             var variant = variants[product.Id].SingleOrDefault(v => v.Id == item.VariantId);
             if ((variants.Contains(product.Id) || item.VariantId.HasValue) && variant == null)
                 throw new RequestError(400, "Seleccione una variante válida.");
@@ -136,14 +139,23 @@ public static class Orders
                 Quantity = item.Quantity, UnitPriceCop = product.Price, SubtotalCop = product.Price * item.Quantity
             });
         }
-        if (publicShop)
+        var consumption = input.Items.SelectMany(i => (recipes[i.ProductId]?.Components ?? [])
+            .Where(c => Pricing.Read(sources[c.ProductId].PricingJson)?.Service != true)
+            .Select(c => new { c.ProductId, c.Once, Units = (long)c.Quantity * (c.Once ? 1 : i.Quantity) }))
+            .GroupBy(c => c.ProductId)
+            .Select(g => new { Id = g.Key, Units = g.Where(c => c.Once).Select(c => c.Units).DefaultIfEmpty().Max()
+                + g.Where(c => !c.Once).Sum(c => c.Units) }).ToArray();
+        if (consumption.Any(c => c.Units > sources[c.Id].Stock))
+            throw new RequestError(409, "No hay suficientes insumos para este pedido.");
+        order.SuppliesJson = System.Text.Json.JsonSerializer.Serialize(consumption.Select(c => new Consumption(c.Id, (int)c.Units)));
+        if (cash != null) await Pricing.Consume(db, order);
         {
             var charges = input.Items.SelectMany(item =>
-                (Pricing.Read(products[item.ProductId].PricingJson)?.Charges() ?? [])
-                .Select(c => new { c.Name, c.Once, Amount = (decimal)c.Amount * (c.Once ? 1 : item.Quantity) }))
-                .GroupBy(c => c.Name).Select(g => new { Name = g.Key, Amount = g.First().Once ? g.Max(x => x.Amount) : g.Sum(x => x.Amount) }).ToList();
+                (recipes[item.ProductId]?.Charges(sources) ?? [])
+                .Select(c => new { c.Key, c.Name, c.Once, Amount = (decimal)c.Amount * (c.Once ? 1 : item.Quantity) }))
+                .GroupBy(c => c.Key).Select(g => new { Name = g.First().Name, Amount = g.First().Once ? g.Max(x => x.Amount) : g.Sum(x => x.Amount) }).ToList();
             order.ShippingCop = charges.Sum(c => c.Amount);
-            order.Notes = "WhatsApp · Prueba · " + string.Join(", ", charges.Select(c => $"{c.Name} {c.Amount} COP"));
+            if (publicShop) order.Notes = "WhatsApp · Prueba · " + string.Join(", ", charges.Select(c => $"{c.Name} {c.Amount} COP"));
         }
         order.TotalCop = order.SubtotalCop + order.ShippingCop;
         if (order.TotalCop >= 100000000000000m) throw new RequestError(400, "Total fuera de rango.");
@@ -185,6 +197,7 @@ public static class Orders
                         throw new RequestError(409, "Las variantes del producto cambiaron.");
                     Catalog.Move(db, product, variant, -line.Quantity, "Pedido " + order.OrderNumber);
                 }
+                await Pricing.Consume(db, order);
                 payment.Status = "aprobado";
                 payment.PaidAt = DateTime.UtcNow;
                 break;

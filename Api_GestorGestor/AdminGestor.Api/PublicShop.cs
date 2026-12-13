@@ -44,9 +44,14 @@ public static class PublicShop
                 .Select(p => new { p.Id, p.Sku, p.Name, p.Description, p.Price, p.Stock, p.ImageUrl, p.PricingJson,
                     variants = db.Set<ProductVariant>().Where(v => v.ProductId == p.Id)
                         .Select(v => new { v.Id, v.Size, v.Color, v.Stock }).ToList() }).ToListAsync();
+            var sources = await Pricing.Sources(db, products.Select(p => Pricing.Read(p.PricingJson)));
             return Results.Ok(new { name = await db.Companies.Select(c => c.Name).SingleAsync(), phone, products = products.Select(p => new {
-                p.Id, p.Sku, p.Name, p.Description, p.Price, p.Stock, p.ImageUrl, p.variants,
-                charges = Pricing.Read(p.PricingJson)?.Charges() ?? []
+                p.Id, p.Sku, p.Name, p.Description, p.Price, p.ImageUrl,
+                Stock = Pricing.Available(p.Stock, Pricing.Read(p.PricingJson), sources),
+                variants = p.variants.Select(v => new {
+                    v.Id, v.Size, v.Color, Stock = Pricing.Available(v.Stock, Pricing.Read(p.PricingJson), sources)
+                }),
+                charges = Pricing.Read(p.PricingJson)?.Charges(sources) ?? []
             }) });
         });
         shop.MapGet("/photos/{photo:guid}", async (Guid company, Guid photo, RequestScope scope, SalesDb db, IConfiguration config) =>

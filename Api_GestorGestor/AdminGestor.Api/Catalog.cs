@@ -11,7 +11,7 @@ namespace AdminGestor.Api;
 public record VariantInput(string Sku, string Talla, string Color, int Stock, Guid? Id = null, decimal? UnitCostCop = null);
 public record CatalogInput(string? Referencia, string? Name, decimal? PriceCop, int? Stock,
     string? Category, string? Description, string? ImageUrl, bool? Published,
-    List<VariantInput>? Variants, Guid? Version, decimal? UnitCostCop = null, bool ClearCost = false, Pricing? Pricing = null);
+    List<VariantInput>? Variants, Guid? Version, decimal? UnitCostCop = null, bool ClearCost = false, Pricing? Pricing = null, int PacksReceived = 0);
 public record Adjustment(int QuantityDelta, string Reason, Guid? VariantId, Guid Version);
 
 public static class Catalog
@@ -62,14 +62,18 @@ public static class Catalog
         if (!id.HasValue) db.Add(product);
         product.Name = Inputs.Name(input.Name ?? product.Name);
         product.Sku = (input.Referencia ?? product.Sku).Trim().ToUpperInvariant();
-        product.Price = input.PriceCop ?? product.Price;
-        if (product.Sku.Length is 0 or > 64 || product.Price is <= 0 or >= 100000000000000m ||
+        var pricing = input.Pricing ?? Pricing.Read(product.PricingJson);
+        product.Price = pricing?.Sellable == false ? 0 : input.PriceCop ?? product.Price;
+        if (product.Sku.Length is 0 or > 64 || (product.Price <= 0 && pricing?.Sellable != false) || product.Price >= 100000000000000m ||
             decimal.Round(product.Price, 2) != product.Price) throw new RequestError(400, "Referencia o precio inválido.");
         product.UnitCostCop = input.ClearCost ? null : CheckCost(input.UnitCostCop) ?? product.UnitCostCop;
-        if (input.Pricing != null) product.PricingJson = input.Pricing.Save();
+        if (pricing != null) product.PricingJson = await pricing.Save(db, product);
+        if (pricing?.Supply == true && (input.Variants?.Count > 0 || await db.Set<ProductVariant>().AnyAsync(v => v.ProductId == product.Id)))
+            throw new RequestError(400, "Los insumos se manejan sin variantes.");
+        if (pricing?.Service == true && input.Stock > 0) throw new RequestError(400, "Un servicio no tiene stock.");
         product.Category = input.Category ?? product.Category;
         product.Description = input.Description ?? product.Description;
-        product.Published = input.Published ?? product.Published;
+        product.Published = pricing?.Sellable != false && (input.Published ?? product.Published);
         if (input.ImageUrl?.StartsWith(Photos.Prefix) == true &&
             (!Guid.TryParse(input.ImageUrl[Photos.Prefix.Length..], out var photoId) ||
             !await db.Set<CatalogPhoto>().AnyAsync(p => p.Id == photoId)))
@@ -113,6 +117,13 @@ public static class Catalog
         }
         else if (variants.Count > 0 && input.Variants == null && input.Stock.HasValue)
             throw new RequestError(400, "Ajuste el stock por variante.");
+        if (input.PacksReceived != 0)
+        {
+            if (input.PacksReceived < 0 || pricing?.Pack == null || variants.Count > 0 ||
+                (long)input.PacksReceived * pricing.Pack.Units > int.MaxValue || id.HasValue && input.Version == null)
+                throw new RequestError(400, "Revisa los paquetes recibidos y la versión del producto.");
+            Move(db, product, null, input.PacksReceived * pricing.Pack.Units, "Entrada de paquetes");
+        }
         product.Version = Guid.NewGuid();
         await db.SaveChangesAsync();
         return new { product = View(product, variants) };
@@ -121,6 +132,7 @@ public static class Catalog
     internal static void Move(SalesDb db, Product product, ProductVariant? variant, int delta, string reason)
     {
         if (delta == 0) return;
+        if (Pricing.Read(product.PricingJson)?.Service == true) throw new RequestError(409, "Servicio sin inventario.");
         if ((long)product.Stock + delta is < 0 or > int.MaxValue ||
             variant != null && (long)variant.Stock + delta is < 0 or > int.MaxValue)
             throw new RequestError(409, "Existencias insuficientes o fuera de rango.");

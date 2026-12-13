@@ -20,3 +20,18 @@ Trabaja en G:\Falcrosoft\Gestor de ventas. Antes de editar revisa git status -sb
 5. Evidencia del ensayo anterior con la API de pruebas: e8a2c0c487df4682b9409c7fedae314c, saldo 29 → 27 → 27, un movimiento de −2. No recrearlo al consultar el historial. Documentar cada nueva prueba y distinguir las comprobaciones de API de las visuales.
 
 6. En gestorventas se repitió el pago del pedido migrado desde la API. El tenant de pruebas conservó 126 unidades y un solo movimiento. La tienda devolvió 41 productos. El tenant original conservó 128 unidades y 85 movimientos.
+
+## Insumos por paquete y productos compuestos
+
+Aplicar la migración EF OrderSupplies antes de iniciar la nueva API. SalesOrder.SuppliesJson guarda las cantidades comprometidas cuando se crea el pedido. Los pedidos anteriores sin composición no consumen insumos retroactivamente.
+
+1. En Productos crear Bolsa, desmarcar Venta y marcar Empaque. Elegir Comprar por paquete, costo 800, unidades 1000, paquetes a ingresar 1 y stock previo 0. Guardar. El costo unitario es 0,80 COP. Al volver a editar, paquetes a ingresar empieza en 0. Para reponer, ingresar solo los paquetes nuevos.
+2. En otro producto de venta marcar Producto compuesto. Vincular la bolsa con cantidad 1, Por pedido e Incluido. No duplicarla en los costos fijos. Con costo base 10.000 y margen del 30 %, el recomendado es 14.287 COP. El precio final se edita por separado.
+3. Abrir /tienda/lt, pedir dos unidades y comprobar el estado pendiente en Pedidos. Verificar el tenant antes de pagar. Repetir el mismo PATCH de pago. La salida debe ser de dos productos y una bolsa, sin duplicados. El cobro separado usa el costo unitario y se suma al total. Un servicio vinculado no consume inventario.
+4. Los insumos vinculados son referencias simples sin variantes ni composiciones anidadas. Para un insumo por pedido usado por varias líneas se aplica la mayor cantidad solicitada. El costo unitario se redondea a centavos. El sistema registra el costo de la presentación configurada, sin promedio ponderado de lotes.
+
+### Evidencia en gestorventas, tenant LT Tienda Virtual - PRUEBAS
+
+- Pedido web 5f79963a900941e1a65644b423f23ac1 de dos kits. Bolsas 1000 → 999 → 999, kits 10 → 8 → 8. El pedido fue creado por API pública, sin envío de mensajes.
+- Pedido manual 9bddf757e639402187630e41df5efec0 de dos bananas compradas a 40000 por 25. Stock 25 → 23 → 23. Etiquetas por unidad 100 → 98 → 98. Cobro adicional 1,60 COP, total 5001,60 COP.
+- Para verificar el historial de estos pedidos en MySQL sin repetir compras, ejecutar la consulta de lectura de VerificarInsumosLT.sql. Cada referencia debe tener un movimiento y coincidir con la cantidad esperada.

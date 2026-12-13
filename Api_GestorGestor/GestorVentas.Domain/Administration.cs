@@ -163,6 +163,7 @@ public sealed class ExternalConcession : Audited, ITenantRow
 
 public sealed class SalesOrder : Audited, ITenantRow
 {
+    public string? SuppliesJson { get; set; }
     public Guid TenantId { get; set; }
     [MaxLength(64)]
     public string OrderNumber { get; set; } = "";
