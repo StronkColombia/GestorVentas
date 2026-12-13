@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="AdminGestor.Api/AdminGestor.Api.csproj" />
+  <Project Path="GestorVentas.Api/GestorVentas.Api.csproj" />
+  <Project Path="GestorVentas.Application/GestorVentas.Application.csproj" />
+  <Project Path="GestorVentas.Domain/GestorVentas.Domain.csproj" />
+  <Project Path="GestorVentas.Infrastructure/GestorVentas.Infrastructure.csproj" />
+  <Project Path="GestorVentas.Tests/GestorVentas.Tests.csproj" />
+</Solution>

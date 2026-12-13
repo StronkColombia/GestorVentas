@@ -1,0 +1,5 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../GestorVentas.Domain/GestorVentas.Domain.csproj" />
+  </ItemGroup>
+</Project>
