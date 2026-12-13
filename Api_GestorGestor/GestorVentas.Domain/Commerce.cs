@@ -6,6 +6,7 @@ public sealed class Product : Audited, ITenantRow
     public string Sku { get; set; } = "";
     public string Name { get; set; } = "";
     public decimal? UnitCostCop { get; set; }
+    public string? PricingJson { get; set; }
     public decimal Price { get; set; }
     public string? Description { get; set; }
     public string? Category { get; set; }
@@ -40,4 +41,3 @@ public sealed class SaleLine : Audited, ITenantRow
     public decimal UnitPrice { get; set; }
     public int Quantity { get; set; }
 }
-

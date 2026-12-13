@@ -145,4 +145,3 @@ public sealed partial class SalesDb
             .HasPrincipalKey(s => new { s.TenantId, s.Id }).OnDelete(DeleteBehavior.Cascade);
     }
 }
-

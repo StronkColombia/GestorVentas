@@ -11,7 +11,7 @@ namespace AdminGestor.Api;
 public record VariantInput(string Sku, string Talla, string Color, int Stock, Guid? Id = null, decimal? UnitCostCop = null);
 public record CatalogInput(string? Referencia, string? Name, decimal? PriceCop, int? Stock,
     string? Category, string? Description, string? ImageUrl, bool? Published,
-    List<VariantInput>? Variants, Guid? Version, decimal? UnitCostCop = null, bool ClearCost = false);
+    List<VariantInput>? Variants, Guid? Version, decimal? UnitCostCop = null, bool ClearCost = false, Pricing? Pricing = null);
 public record Adjustment(int QuantityDelta, string Reason, Guid? VariantId, Guid Version);
 
 public static class Catalog
@@ -33,7 +33,7 @@ public static class Catalog
     static object View(Product p, IEnumerable<ProductVariant> variants) => new
     {
         p.Id, p.TenantId, referencia = p.Sku, p.Name, p.Description, p.Category, priceCop = p.Price, p.UnitCostCop,
-        p.ImageUrl, p.Published, p.Stock, p.Origin, p.Version, p.UpdatedAt, hasVariants = variants.Any(),
+        pricing = Pricing.Read(p.PricingJson), p.ImageUrl, p.Published, p.Stock, p.Origin, p.Version, p.UpdatedAt, hasVariants = variants.Any(),
         variants = variants.Select(v => new { v.Id, v.Sku, talla = v.Size, v.Color, v.Stock, v.UnitCostCop })
     };
 
@@ -66,6 +66,7 @@ public static class Catalog
         if (product.Sku.Length is 0 or > 64 || product.Price is <= 0 or >= 100000000000000m ||
             decimal.Round(product.Price, 2) != product.Price) throw new RequestError(400, "Referencia o precio inválido.");
         product.UnitCostCop = input.ClearCost ? null : CheckCost(input.UnitCostCop) ?? product.UnitCostCop;
+        if (input.Pricing != null) product.PricingJson = input.Pricing.Save();
         product.Category = input.Category ?? product.Category;
         product.Description = input.Description ?? product.Description;
         product.Published = input.Published ?? product.Published;

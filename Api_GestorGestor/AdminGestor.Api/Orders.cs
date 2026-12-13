@@ -136,7 +136,17 @@ public static class Orders
                 Quantity = item.Quantity, UnitPriceCop = product.Price, SubtotalCop = product.Price * item.Quantity
             });
         }
-        order.TotalCop = order.SubtotalCop;
+        if (publicShop)
+        {
+            var charges = input.Items.SelectMany(item =>
+                (Pricing.Read(products[item.ProductId].PricingJson)?.Charges() ?? [])
+                .Select(c => new { c.Name, c.Once, Amount = (decimal)c.Amount * (c.Once ? 1 : item.Quantity) }))
+                .GroupBy(c => c.Name).Select(g => new { Name = g.Key, Amount = g.First().Once ? g.Max(x => x.Amount) : g.Sum(x => x.Amount) }).ToList();
+            order.ShippingCop = charges.Sum(c => c.Amount);
+            order.Notes = "WhatsApp · Prueba · " + string.Join(", ", charges.Select(c => $"{c.Name} {c.Amount} COP"));
+        }
+        order.TotalCop = order.SubtotalCop + order.ShippingCop;
+        if (order.TotalCop >= 100000000000000m) throw new RequestError(400, "Total fuera de rango.");
         if (cash != null)
         {
             if (cash.ExpectedTotalCop != order.TotalCop) throw new RequestError(409, "Los precios cambiaron. Actualice el catálogo.");
